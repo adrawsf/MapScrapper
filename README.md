@@ -77,7 +77,7 @@ streamlit run app.py
 
 ## 🛡️ Requirements
 
-Pastikan file `requirements.txt` lo berisi:
+File `requirements.txt` berisi:
 
 ```text
 streamlit
