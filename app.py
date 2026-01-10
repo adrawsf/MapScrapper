@@ -112,7 +112,7 @@ with st.sidebar:
                 "color": "black",
                 "font-weight": "600"
             },
-            "nav-link-selected": {"background-color": "#007bff", "color": "white"},
+            "nav-link-selected": {"background-color": "#088e41", "color": "white"},
         }
     )
     st.divider()
