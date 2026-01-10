@@ -1,29 +1,57 @@
-# 📍 MapScrapper: Geo-Radius POI Scraper
+# 🛠️ GeoText Pro: Map Scrapper & WA Formatter
 
-**MapScrapper** adalah aplikasi web interaktif berbasis Python yang memungkinkan pengguna untuk menarik semua data tempat (Points of Interest) dalam radius tertentu dari titik koordinat tertentu tanpa perlu memasukkan _keyword_ pencarian. Aplikasi ini menggunakan data dari **OpenStreetMap (OSM)** via Overpass API, sehingga 100% gratis dan tidak memerlukan API Key atau kartu kredit.
+**GeoText Pro** adalah aplikasi web multifungsi berbasis Streamlit yang dirancang untuk efisiensi kerja. Aplikasi ini menggabungkan pencarian data lokasi tanpa _keyword_ dengan alat pemformatan pesan WhatsApp otomatis dari data Excel/CSV.
 
 ## 🔗 Live Demo
 
-Coba aplikasinya langsung di sini: **[https://mapscrapper.streamlit.app](https://mapscrapper.streamlit.app)**
+Coba aplikasinya di sini: **[https://mapscrapper.streamlit.app](https://mapscrapper.streamlit.app)**
+
+---
 
 ## ✨ Fitur Utama
 
-- **Auto-Coordinate Extraction**: Cukup paste link Google Maps, dan aplikasi akan otomatis mengambil titik Latitude & Longitude-nya.
-- **Keyword-Free Search**: Menarik semua data yang tersedia di area tersebut (Restoran, ATM, Sekolah, Kantor, dll.) tanpa harus memfilter kategori secara manual.
-- **Advanced Data Cleaning**: Algoritma untuk membuang data "sampah" seperti nama jalan, gang, sungai, hingga tiang listrik agar hasil CSV benar-benar bersih berisi tempat bisnis/POI saja.
-- **Visualisasi Peta Interaktif**: Lihat sebaran titik yang ditemukan langsung di peta aplikasi sebelum men-download-nya.
-- **Export to CSV**: Download hasil pencarian yang sudah bersih dalam format CSV siap pakai.
+### 1. 📍 Map Scrapper (POI)
+
+Menarik data tempat (Points of Interest) di sekitar koordinat menggunakan data **OpenStreetMap (OSM)**.
+
+- **Auto-Coordinate Extraction**: Ekstraksi Latitude & Longitude otomatis dari URL Google Maps.
+- **Keyword-Free**: Mengambil semua data yang tersedia (toko, kantor, fasilitas umum) tanpa filter manual.
+- **Highway & Waterway Filter**: Algoritma pembersihan otomatis yang membuang data jalan, gang, dan sungai agar hasil CSV fokus pada tempat bisnis.
+- **Visualisasi Peta**: Peta interaktif untuk melihat sebaran titik secara langsung.
+
+### 2. 📝 WhatsApp Text Extractor
+
+Mengubah file data mentah (Excel/CSV) menjadi format pesan WhatsApp yang rapi dan terstruktur.
+
+- **Grouping by Outlet**: Mengelompokkan data pelanggan berdasarkan nama outlet secara otomatis.
+- **Product Name Cleaning**: Membersihkan kode produk (misal: "1001:MULIA" menjadi "Mulia").
+- **Multi-File Support**: Mendukung format `.csv` dan `.xlsx`.
+- **Ready-to-Copy**: Hasil teks ditampilkan dalam area teks yang mudah disalin.
+
+---
+
+## 🎨 UI/UX & Theme
+
+Aplikasi ini menggunakan **High-Contrast Theme** untuk memastikan aksesibilitas maksimal:
+
+- **Locked Light Mode**: Memaksa aplikasi tetap dalam mode terang untuk menghindari teks yang tidak terbaca akibat pengaturan sistem pengguna.
+- **Modern Sidebar**: Menggunakan `streamlit-option-menu` untuk navigasi antar fitur yang lebih halus.
+- **Clean Layout**: Card-based design dengan bayangan halus untuk tampilan yang lebih profesional.
+
+---
 
 ## 🛠️ Tech Stack
 
-- **Frontend**: [Streamlit](https://streamlit.io/) (Dashboard UI)
-- **Data Source**: [OpenStreetMap](https://www.openstreetmap.org/) via Overpass API
-- **Processing**: [Pandas](https://pandas.pydata.org/) (Data Manipulation) & [Requests](https://requests.readthedocs.io/) (API Calls)
-- **Regex**: Untuk ekstraksi koordinat dari URL Google Maps.
+- **Frontend**: [Streamlit](https://streamlit.io/) & [Streamlit Option Menu](https://github.com/victoryhb/streamlit-option-menu)
+- **Data Processing**: [Pandas](https://pandas.pydata.org/), [Openpyxl](https://openpyxl.readthedocs.io/)
+- **API**: [OpenStreetMap Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API)
+- **Regex**: Coordinate extraction logic.
 
-## 🚀 Cara Menjalankan Secara Lokal
+---
 
-1. **Clone repositori ini:**
+## 🚀 Instalasi Lokal
+
+1. **Clone Repo:**
 
 ```bash
 git clone https://github.com/wrdsnf/mapscrapper.git
@@ -31,29 +59,37 @@ cd mapscrapper
 
 ```
 
-2. **Install dependencies:**
+2. **Install Requirements:**
 
 ```bash
 pip install -r requirements.txt
 
 ```
 
-3. **Jalankan aplikasi:**
+3. **Running:**
 
 ```bash
 streamlit run app.py
 
 ```
 
-## 📖 Cara Penggunaan
+---
 
-1. Buka [Google Maps](https://google.com/maps) dan cari lokasi pusat yang diinginkan.
-2. Copy link panjang dari address bar browser.
-3. Paste link tersebut ke kolom input di aplikasi MapScrapper.
-4. Atur **Radius** (dalam meter) menggunakan slider di sidebar.
-5. Klik **🚀 Mulai Scraping** dan tunggu proses selesai.
-6. Lihat hasilnya di tabel, cek sebarannya di peta, dan klik **Download CSV**.
+## 🛡️ Requirements
 
-## 🛡️ Kenapa Pake OSM?
+Pastikan file `requirements.txt` lo berisi:
 
-Berbeda dengan Google Places API yang memerlukan kartu kredit untuk verifikasi billing dan membatasi jumlah _request_ gratis, aplikasi ini menggunakan **Overpass API (OSM)** yang _open-source_ dan bebas digunakan oleh siapa pun tanpa biaya.
+```text
+streamlit
+pandas
+requests
+streamlit-option-menu
+openpyxl
+
+```
+
+---
+
+_Dibuat untuk mempermudah pekerjaan harian dengan otomatisasi data._
+
+---
