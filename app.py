@@ -4,9 +4,42 @@ import requests
 import re
 import ast
 import io
+from streamlit_option_menu import option_menu
 
 # --- CONFIGURASI HALAMAN ---
-st.set_page_config(page_title="Geo & Text Tool", page_icon="🛠️", layout="wide")
+st.set_page_config(page_title="GeoText Pro", page_icon="🚀", layout="wide")
+
+# --- CUSTOM CSS ---
+st.markdown("""
+    <style>
+    /* Paksa semua elemen balik ke standar terang */
+    :root {
+        --primary-color: #007bff;
+        --background-color: #ffffff;
+        --secondary-background-color: #f8f9fa;
+        --text-color: #000000;
+    }
+
+    /* Bikin teks bener-bener item pekat & background putih bersih */
+    html, body, [data-testid="stAppViewContainer"] {
+        background-color: white !important;
+        color: black !important;
+    }
+
+    /* Pastiin label input gak ilang */
+    label, p, span, .stMarkdown {
+        color: black !important;
+        font-weight: 600 !important;
+    }
+
+    /* Tombol sidebar biar gede dan responsif */
+    .nav-link {
+        height: 55px !important;
+        margin-bottom: 8px !important;
+        border: 1px solid #e0e0e0 !important;
+    }
+    </style>
+    """, unsafe_allow_html=True)
 
 # --- FUNGSI LOGIC (MAP SCRAPER) ---
 def extract_coords_from_url(url):
@@ -60,78 +93,98 @@ def clean_product(prod_text):
         prod_text = str(prod_text).split(':')[-1]
     return str(prod_text).strip().split(' ')[0].title()
 
-# --- SIDEBAR NAVIGASI ---
+# --- SIDEBAR NAVIGATION ---
 with st.sidebar:
-    st.title("🛠️ Tools Navigation")
-    menu = st.radio("Pilih Tool:", ["📍 Map Scrapping", "📝 Text Extractor WA"])
+    st.markdown("<h2 style='text-align: center; color: black;'>MENU</h2>", unsafe_allow_html=True)
+    selected = option_menu(
+        menu_title=None, # Hilangkan judul menu biar bersih
+        options=["Map Scrapper", "Text Extractor"],
+        icons=["map", "chat-left-text"],
+        menu_icon="cast",
+        default_index=0,
+        styles={
+            "container": {"padding": "0!important", "background-color": "#f8f9fa"},
+            "icon": {"color": "#444", "font-size": "22px"}, 
+            "nav-link": {
+                "font-size": "18px", 
+                "text-align": "left", 
+                "margin":"5px", 
+                "color": "black",
+                "font-weight": "600"
+            },
+            "nav-link-selected": {"background-color": "#007bff", "color": "white"},
+        }
+    )
     st.divider()
-    st.info("Gunakan navigasi di atas untuk berpindah fitur.")
+    st.caption("v2.1 High Contrast Edition")
 
 # --- HALAMAN 1: MAP SCRAPPING ---
-if menu == "📍 Map Scrapping":
-    st.title("📍 Map Scrapping")
-    st.markdown("Ambil data POI dari Google Maps URL via OpenStreetMap.")
+if selected == "Map Scrapper":
+    st.header("📍 Map Scrapper")
+    st.write("Extract data tempat tanpa keyword.")
     
-    col_link, col_rad = st.columns([3, 1])
-    with col_link:
-        url_input = st.text_input("Paste Link Google Maps:", placeholder="https://www.google.com/maps/...")
-    with col_rad:
-        radius = st.number_input("Radius (m):", min_value=100, value=300, step=100)
-    
-    if st.button("🚀 Scrape Data"):
-        if url_input:
-            with st.spinner("Processing..."):
-                lat, lon = extract_coords_from_url(url_input)
-                if lat and lon:
-                    raw = get_places_from_osm(lat, lon, radius)
-                    if raw:
-                        df_final = clean_my_map_data(raw)
-                        st.success(f"Dapet {len(df_final)} tempat!")
-                        st.map(df_final.rename(columns={'Latitude':'lat', 'Longitude':'lon'}))
-                        st.dataframe(df_final, use_container_width=True)
-                        st.download_button("📥 Download CSV", df_final.to_csv(index=False), "data_map.csv")
-                    else: st.error("Gagal ambil data OSM.")
-                else: st.error("Koordinat gak ketemu.")
-        else: st.warning("Isi URL dulu!")
+    with st.container():
+        col1, col2 = st.columns([3, 1])
+        with col1:
+            url_input = st.text_input("Paste Link Google Maps:", placeholder="https://www.google.com/maps/...")
+        with col2:
+            radius = st.number_input("Radius (m):", min_value=100, value=300, step=100)
+        
+        if st.button("🚀 Jalankan Scraper"):
+            if url_input:
+                with st.spinner("Processing..."):
+                    lat, lon = extract_coords_from_url(url_input)
+                    if lat and lon:
+                        raw = get_places_from_osm(lat, lon, radius)
+                        if raw:
+                            df_final = clean_my_map_data(raw)
+                            st.success(f"Dapet {len(df_final)} tempat!")
+                            st.map(df_final.rename(columns={'Latitude':'lat', 'Longitude':'lon'}))
+                            st.dataframe(df_final, use_container_width=True)
+                            st.download_button("📥 Download CSV", df_final.to_csv(index=False), "data_map.csv")
+                        else: st.error("Gagal ambil data OSM.")
+                    else: st.error("Koordinat gak ketemu.")
+            else: st.warning("Isi URL dulu!")
 
 # --- HALAMAN 2: TEXT EXTRACTOR WA ---
-elif menu == "📝 Text Extractor WA":
-    st.title("📝 Text Extractor WA")
-    st.markdown("Format data Excel/CSV jadi text WhatsApp rapi per Outlet.")
+elif selected == "Text Extractor":
+    st.header("📝 Text Extractor WA")
+    st.write("Format data Excel/CSV jadi text WhatsApp rapi per Outlet.")
     
-    uploaded_file = st.file_uploader("Upload File Excel atau CSV:", type=["csv", "xlsx"])
-    
-    if uploaded_file:
-        if uploaded_file.name.endswith('.csv'):
-            df_wa = pd.read_csv(uploaded_file)
-        else:
-            df_wa = pd.read_excel(uploaded_file)
+    with st.container():
+        uploaded_file = st.file_uploader("Upload File Excel/CSV", type=["csv", "xlsx"])
+        
+        if uploaded_file:
+            if uploaded_file.name.endswith('.csv'):
+                df_wa = pd.read_csv(uploaded_file)
+            else:
+                df_wa = pd.read_excel(uploaded_file)
+                
+            df_wa.columns = df_wa.columns.str.strip().str.lower()
             
-        df_wa.columns = df_wa.columns.str.strip().str.lower()
-        
-        # Validasi Kolom (Cek apakah kolom wajib ada)
-        required_cols = ['outlet', 'customer nm', 'sub produk', 'no kontrak']
-        missing = [c for c in required_cols if c not in df_wa.columns]
-        
-        if missing:
-            st.error(f"Kolom berikut tidak ditemukan: {', '.join(missing)}")
-        else:
-            if st.button("Generate Text WhatsApp"):
-                df_wa = df_wa.sort_values('outlet')
-                grouped = df_wa.groupby('outlet')
-                
-                whatsapp_text = ""
-                for i, (outlet_name, group) in enumerate(grouped, 1):
-                    clean_outlet = str(outlet_name).replace("UPC ", "").replace("CP ", "").title()
-                    whatsapp_text += f"{i}. {clean_outlet}\n"
+            # Validasi Kolom (Cek apakah kolom wajib ada)
+            required_cols = ['outlet', 'customer nm', 'sub produk', 'no kontrak']
+            missing = [c for c in required_cols if c not in df_wa.columns]
+            
+            if missing:
+                st.error(f"Kolom berikut tidak ditemukan: {', '.join(missing)}")
+            else:
+                if st.button("Generate Text WhatsApp"):
+                    df_wa = df_wa.sort_values('outlet')
+                    grouped = df_wa.groupby('outlet')
                     
-                    for _, row in group.iterrows():
-                        customer = str(row['customer nm']).title()
-                        produk = clean_product(row['sub produk'])
-                        no_kontrak = row['no kontrak']
-                        whatsapp_text += f"- {customer} {produk} (No. Kontrak: {no_kontrak})\n"
-                    whatsapp_text += "\n"
-                
-                st.subheader("Hasil Format Text:")
-                st.text_area("Copy text di bawah ini:", value=whatsapp_text, height=400)
-                st.download_button("📥 Download .txt", whatsapp_text, "format_wa.txt")
+                    whatsapp_text = ""
+                    for i, (outlet_name, group) in enumerate(grouped, 1):
+                        clean_outlet = str(outlet_name).replace("UPC ", "").replace("CP ", "").title()
+                        whatsapp_text += f"{i}. {clean_outlet}\n"
+                        
+                        for _, row in group.iterrows():
+                            customer = str(row['customer nm']).title()
+                            produk = clean_product(row['sub produk'])
+                            no_kontrak = row['no kontrak']
+                            whatsapp_text += f"- {customer} {produk} (No. Kontrak: {no_kontrak})\n"
+                        whatsapp_text += "\n"
+                    
+                    st.subheader("Hasil Format Text:")
+                    st.text_area("Copy text di bawah ini:", value=whatsapp_text, height=400)
+                    st.download_button("📥 Download .txt", whatsapp_text, "format_wa.txt")
