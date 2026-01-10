@@ -3,10 +3,12 @@ import pandas as pd
 import requests
 import re
 import ast
-import time
+import io
 
-# --- LOGIC FUNCTIONS ---
+# --- CONFIGURASI HALAMAN ---
+st.set_page_config(page_title="Geo & Text Tool", page_icon="🛠️", layout="wide")
 
+# --- FUNGSI LOGIC (MAP SCRAPER) ---
 def extract_coords_from_url(url):
     regex_at = r'@(-?\d+\.\d+),(-?\d+\.\d+)'
     regex_3d4d = r'!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)'
@@ -22,17 +24,12 @@ def extract_coords_from_url(url):
 
 def get_places_from_osm(lat, lon, rad):
     overpass_url = "https://overpass.kumi.systems/api/interpreter"
-    query = f"""
-    [out:json][timeout:90];
-    (
-      nwr(around:{rad}, {lat}, {lon})[~"."~"."];
-    );
-    out center;
-    """
-    response = requests.get(overpass_url, params={'data': query}, timeout=100)
-    if response.status_code == 200:
+    query = f"[out:json][timeout:90];(nwr(around:{rad}, {lat}, {lon})[~'.'~'.'];);out center;"
+    try:
+        response = requests.get(overpass_url, params={'data': query}, timeout=100)
         return response.json().get('elements', [])
-    return None
+    except:
+        return None
 
 def clean_my_map_data(raw_elements):
     list_data = []
@@ -40,96 +37,101 @@ def clean_my_map_data(raw_elements):
         tags = item.get('tags', {})
         lat = item.get('lat') or item.get('center', {}).get('lat')
         lon = item.get('lon') or item.get('center', {}).get('lon')
-        
         if not lat or not lon: continue
-        
-        # Filtering logic
         if 'highway' in tags or 'waterway' in tags: continue
         name = tags.get('name')
         if not name or name == 'Unnamed / Non-Business': continue
-        
         category = tags.get('amenity') or tags.get('shop') or tags.get('building') or 'Other'
         if category.lower() in ['yes', 'wall', 'fence', 'tree', 'pole']: continue
-        
-        # category lookup
         if category.lower() == 'other':
             better_cat = tags.get('office') or tags.get('tourism') or tags.get('leisure')
             if better_cat: category = better_cat
-            
         list_data.append({
             'Name': name,
             'Category': category.replace('_', ' ').title(),
-            'Latitude': lat,
-            'Longitude': lon,
+            'Latitude': lat, 'Longitude': lon,
             'Address': f"{tags.get('addr:street', '')} {tags.get('addr:housenumber', '')}".strip() or 'N/A'
         })
     return pd.DataFrame(list_data)
 
-# --- UI STREAMLIT ---
+# --- FUNGSI LOGIC (TEXT EXTRACTOR) ---
+def clean_product(prod_text):
+    if ':' in str(prod_text):
+        prod_text = str(prod_text).split(':')[-1]
+    return str(prod_text).strip().split(' ')[0].title()
 
-st.set_page_config(page_title="Map Scraper POI", page_icon="📍", layout="wide")
-
-st.title("📍 Geo-Radius POI Scraper")
-st.markdown("Tarik semua data tempat di sekitar koordinat tanpa keyword (OpenStreetMap Data).")
-
-# Sidebar untuk Input
+# --- SIDEBAR NAVIGASI ---
 with st.sidebar:
-    st.header("Konfigurasi")
-    url_input = st.text_input("Paste Link Google Maps:", placeholder="https://www.google.com/maps/...")
-    radius = st.slider("Radius (Meter):", min_value=100, max_value=2000, value=300, step=100)
+    st.title("🛠️ Tools Navigation")
+    menu = st.radio("Pilih Tool:", ["📍 Map Scrapping", "📝 Text Extractor WA"])
+    st.divider()
+    st.info("Gunakan navigasi di atas untuk berpindah fitur.")
+
+# --- HALAMAN 1: MAP SCRAPPING ---
+if menu == "📍 Map Scrapping":
+    st.title("📍 Map Scrapping")
+    st.markdown("Ambil data POI dari Google Maps URL via OpenStreetMap.")
     
-    start_button = st.button("🚀 Mulai Scraping", use_container_width=True)
+    col_link, col_rad = st.columns([3, 1])
+    with col_link:
+        url_input = st.text_input("Paste Link Google Maps:", placeholder="https://www.google.com/maps/...")
+    with col_rad:
+        radius = st.number_input("Radius (m):", min_value=100, value=300, step=100)
+    
+    if st.button("🚀 Scrape Data"):
+        if url_input:
+            with st.spinner("Processing..."):
+                lat, lon = extract_coords_from_url(url_input)
+                if lat and lon:
+                    raw = get_places_from_osm(lat, lon, radius)
+                    if raw:
+                        df_final = clean_my_map_data(raw)
+                        st.success(f"Dapet {len(df_final)} tempat!")
+                        st.map(df_final.rename(columns={'Latitude':'lat', 'Longitude':'lon'}))
+                        st.dataframe(df_final, use_container_width=True)
+                        st.download_button("📥 Download CSV", df_final.to_csv(index=False), "data_map.csv")
+                    else: st.error("Gagal ambil data OSM.")
+                else: st.error("Koordinat gak ketemu.")
+        else: st.warning("Isi URL dulu!")
 
-if start_button:
-    if not url_input:
-        st.error("Woi, masukin dulu link Google Maps-nya!")
-    else:
-        with st.status("Sedang memproses...", expanded=True) as status:
-            # 1. Extract Coords
-            st.write("Extracting coordinates dari URL...")
-            lat, lon = extract_coords_from_url(url_input)
+# --- HALAMAN 2: TEXT EXTRACTOR WA ---
+elif menu == "📝 Text Extractor WA":
+    st.title("📝 Text Extractor WA")
+    st.markdown("Format data Excel/CSV jadi text WhatsApp rapi per Outlet.")
+    
+    uploaded_file = st.file_uploader("Upload File Excel atau CSV:", type=["csv", "xlsx"])
+    
+    if uploaded_file:
+        if uploaded_file.name.endswith('.csv'):
+            df_wa = pd.read_csv(uploaded_file)
+        else:
+            df_wa = pd.read_excel(uploaded_file)
             
-            if lat and lon:
-                st.success(f"Koordinat ditemukan: {lat}, {lon}")
+        df_wa.columns = df_wa.columns.str.strip().str.lower()
+        
+        # Validasi Kolom (Cek apakah kolom wajib ada)
+        required_cols = ['outlet', 'customer nm', 'sub produk', 'no kontrak']
+        missing = [c for c in required_cols if c not in df_wa.columns]
+        
+        if missing:
+            st.error(f"Kolom berikut tidak ditemukan: {', '.join(missing)}")
+        else:
+            if st.button("Generate Text WhatsApp"):
+                df_wa = df_wa.sort_values('outlet')
+                grouped = df_wa.groupby('outlet')
                 
-                # 2. Fetch Data
-                st.write("Menghubungi Overpass API (OSM)...")
-                raw_data = get_places_from_osm(lat, lon, radius)
+                whatsapp_text = ""
+                for i, (outlet_name, group) in enumerate(grouped, 1):
+                    clean_outlet = str(outlet_name).replace("UPC ", "").replace("CP ", "").title()
+                    whatsapp_text += f"{i}. {clean_outlet}\n"
+                    
+                    for _, row in group.iterrows():
+                        customer = str(row['customer nm']).title()
+                        produk = clean_product(row['sub produk'])
+                        no_kontrak = row['no kontrak']
+                        whatsapp_text += f"- {customer} {produk} (No. Kontrak: {no_kontrak})\n"
+                    whatsapp_text += "\n"
                 
-                if raw_data:
-                    # 3. Cleaning
-                    st.write("Membersihkan data 'sampah' (Jalan/Gang/Unnamed)...")
-                    df_cleaned = clean_my_map_data(raw_data)
-                    
-                    status.update(label="Selesai!", state="complete", expanded=False)
-                    
-                    # --- DISPLAY RESULTS ---
-                    st.divider()
-                    col1, col2, col3 = st.columns(3)
-                    col1.metric("Total Mentah", len(raw_data))
-                    col2.metric("Total Bersih (POI)", len(df_cleaned))
-                    col3.metric("Data Dibuang", len(raw_data) - len(df_cleaned))
-                    
-                    # Map Visualization
-                    st.subheader("🗺️ Peta Lokasi Terdeteksi")
-                    map_df = df_cleaned[['Latitude', 'Longitude']].rename(columns={'Latitude': 'lat', 'Longitude': 'lon'})
-                    st.map(map_df)
-                    
-                    # Table & Download
-                    st.subheader("📋 Preview Data")
-                    st.dataframe(df_cleaned, use_container_width=True)
-                    
-                    csv = df_cleaned.to_csv(index=False).encode('utf-8')
-                    st.download_button(
-                        label="📥 Download CSV Hasil Bersih",
-                        data=csv,
-                        file_name=f"scrape_radius_{radius}m.csv",
-                        mime='text/csv',
-                    )
-                else:
-                    st.error("Gagal ambil data dari server. Coba lagi nanti.")
-            else:
-                st.error("Link Google Maps gak valid. Pake link panjang ya!")
-
-else:
-    st.info("Silakan masukkan URL Google Maps di sidebar dan klik tombol Start.")
+                st.subheader("Hasil Format Text:")
+                st.text_area("Copy text di bawah ini:", value=whatsapp_text, height=400)
+                st.download_button("📥 Download .txt", whatsapp_text, "format_wa.txt")
